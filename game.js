@@ -5,6 +5,13 @@ const keys = [...document.querySelectorAll('[data-lane]')];
 const names = keys.map(key => key.textContent);
 const chargeTime = .62;
 const moveSpeed = 245;
+const maxTime = 10;
+const timeBonuses = [2.5, 2, 1.5, 1, .5, .25];
+const timer = byId('timer');
+const timeBar = byId('timeBar');
+function hitBonus(age) {
+  return timeBonuses[Math.min(Math.floor(age / 15), timeBonuses.length - 1)];
+}
 const field = byId('sauna');
 const pause = byId('pause');
 const sound = byId('sound');
@@ -186,7 +193,7 @@ function freshRound() {
   pose(men[1], learned ? 'look' : 'rest', 1.6);
   pose(men[2], 'rest', 1.2);
   return {
-    mode: 'ready', men, lives: 3, score: 0, age: 0,
+    mode: 'ready', men, lives: 3, score: 0, age: 0, time: maxTime,
     target: -1, input: null, charge: 0, x: art.centers[1], poke: 0, caught: 0, idle: 0,
     heat: 0, multiplier: 1, combo: 0,
     special: '', remaining: 0, nextEvent: 10, bag: [], goldLane: -1,
@@ -218,9 +225,12 @@ function say(line, duration) {
   game.message = line;
   game.messageTime = duration;
 }
+function roundOver() {
+  return game.lives === 0 || game.time === 0;
+}
 function stopRound() {
   release();
-  const over = game.lives === 0;
+  const over = roundOver();
   newEntry = over ? recordScore(game.score) : null;
   const record = newEntry && newEntry === scores[0];
   entry.hidden = !over || !game.score || (!newEntry && !sharedScores);
@@ -231,16 +241,17 @@ function stopRound() {
     publish.textContent = sharedScores ? 'Julkaise' : 'Tallenna';
     byId('placement').textContent = sharedScores ? 'Nimimerkki yhteiselle listalle' : `Sija ${scores.indexOf(newEntry)+1} · Nimimerkki`;
   }
-  byId('headline').textContent = over ? 'Kiinni jäit!' : 'Tauko';
+  byId('headline').textContent = !game.lives ? 'Kiinni jäit!' : !game.time ? 'Klonkku kypsyi!' : 'Tauko';
   byId('result').textContent = `${record ? 'Uusi ennätys! ' : ''}${game.score} pistettä`;
-  byId('detail').textContent = over ? rank(game.score) : 'Napauta siirtyäksesi. Pidä pohjassa, kunnes mittari täyttyy. Jos saunoja kurkistaa, päästä irti!';
+  byId('detail').textContent = over ? rank(game.score) : 'Napauta siirtyäksesi. Pidä pohjassa ja tökkää saadaksesi aikaa. Kiinni jääminen vie sydämen ja 2 s.';
   byId('resume').textContent = over ? 'Uusi peli' : 'Jatka';
   overlay.hidden = false;
+  paintTimer();
   keys.forEach(key => key.disabled = true);
   pause.disabled = true;
 }
 function resume() {
-  if (!game.lives) {
+  if (roundOver()) {
     game = freshRound();
     newEntry = null;
   }
@@ -306,7 +317,11 @@ function distract(man) {
   pose(man, pick(distractions), 2.7 - 1.8*difficulty() + Math.random()*.4);
 }
 function advanceSauna(dt) {
-  game.age += dt;
+  // Only the part of a frame after an inspection counts as playing time.
+  const active = game.special === 'check' ? Math.max(0, dt-game.remaining) : dt;
+  game.age += active;
+  game.time = Math.max(0,game.time-active);
+  if (!game.time) return;
   game.idle += dt;
   game.combo = Math.max(0, game.combo - dt/2.6);
   if (!game.combo) game.multiplier = 1;
@@ -333,14 +348,15 @@ function advanceSauna(dt) {
 }
 function miss(lane) {
   game.lives--;
+  game.time = Math.max(0,game.time-2);
   game.caught = .7;
   game.combo = 0;
   game.multiplier = 1;
   game.heat = 0;
-  say(`${names[lane]} huomasi sinut!`, 1.5);
+  say(`${names[lane]} huomasi sinut! −2 s`, 1.5);
   speak(lane, 'JAAHA. Taas sinä!', true);
   effect(220, 48, .42, 'sawtooth');
-  if (!game.lives) stopRound();
+  if (roundOver()) stopRound();
 }
 function strike(lane) {
   const man = game.men[lane];
@@ -356,6 +372,7 @@ function strike(lane) {
   const bonus = golden ? 5 : game.special === 'steam' ? 2 : 1;
   man.reward = 100 * game.multiplier * bonus;
   game.score += man.reward;
+  game.time = Math.min(maxTime,game.time+hitBonus(game.age));
   game.multiplier = Math.min(16, game.multiplier*2);
   game.combo = 1;
   game.idle = 0;
@@ -383,7 +400,10 @@ function press(lane, input) {
   if (leaderboard.open || !overlay.hidden || game.input !== null) return;
   enableAudio();
   game.messageTime = 0;
-  if (game.mode === 'ready') game.mode = 'playing';
+  if (game.mode === 'ready') {
+    game.mode = 'playing';
+    lastFrame = performance.now();
+  }
   game.target = lane;
   game.input = input;
   keys[lane].classList.add('held');
@@ -411,7 +431,7 @@ window.addEventListener('keydown', e => {
   if (lane !== -1) press(lane,e.code);
   if (e.code === 'Escape') {
     if (overlay.hidden) stopRound();
-    else if (game.lives) resume();
+    else if (!roundOver()) resume();
   }
 });
 window.addEventListener('keyup', e => { if (game.input === e.code) release(); });
@@ -421,7 +441,13 @@ function tick(dt) {
   game.caught = Math.max(0,game.caught-dt);
   for (const man of game.men) man.bounce = Math.max(0,man.bounce-dt);
   chat(dt);
-  if (game.mode === 'playing') advanceSauna(dt);
+  if (game.mode === 'playing') {
+    advanceSauna(dt);
+    if (!game.time) {
+      stopRound();
+      return;
+    }
+  }
   const lane = game.target;
   // Keep the next destination while the finger is still between the planks.
   if (lane === -1 || game.poke > .25) return;
@@ -449,8 +475,13 @@ function text(el, value) {
   if (el.textContent !== value) el.textContent = value;
 }
 function guide() {
+  if (roundOver()) {
+    text(byId('tip'),game.lives ? 'Et kestänyt löylyjä.' : 'Kaikki sydämet menivät.');
+    text(byId('hint'),`Peliaika: ${Math.floor(game.age)} s · Laudetarkastuksia ei lasketa`);
+    return;
+  }
   let tip = 'Pidä nimeä pohjassa ja tökkää!';
-  let hint = 'Napauta siirtyäksesi. Irrota sormi peruaksesi.';
+  let hint = 'Osuma antaa aikaa. Kiinni jääminen vie 2 s.';
   if (game.special) {
     const event = events[game.special];
     tip = `${event[0]} · ${Math.ceil(game.remaining)} s`;
@@ -460,7 +491,7 @@ function guide() {
     hint = 'Jos tökkäät kurkistajaa, menetät sydämen.';
   } else if (!learned) {
     tip = game.mode === 'ready' ? 'Napauta nimeä ja siirrä klonkkua!' : 'Tökkää pitämällä nimeä pohjassa!';
-    hint = 'Kun mittari täyttyy, klonkku tökkää. Varo katseita!';
+    hint = 'Pidä pohjassa ja tökkää saadaksesi aikaa.';
   } else if (game.heat >= 65) {
     tip = 'Epäilys kasvaa. Huilaa hetki!';
     hint = 'Täysi mittari käynnistää laudetarkastuksen.';
@@ -474,12 +505,23 @@ function guide() {
   text(byId('tip'),game.messageTime > 0 ? game.message : tip);
   text(byId('hint'),hint);
 }
+function paintTimer() {
+  const over = roundOver();
+  const frozen = !over && (game.special === 'check' || !overlay.hidden);
+  timer.classList.toggle('low',game.time <= 3);
+  timer.classList.toggle('finished',over);
+  timer.classList.toggle('frozen',frozen);
+  text(byId('seconds'),(Math.ceil(game.time*10)/10).toFixed(1).replace('.',',')+' s');
+  text(byId('bonus'),over ? 'Peli ohi' : frozen ? 'Kello seis' : `Osuma +${String(hitBonus(game.age)).replace('.',',')} s`);
+  timeBar.style.transform = `scaleX(${game.time/maxTime})`;
+}
 function paint() {
   const silent = game.speaker === -1;
   if (bubble.hidden !== silent) bubble.hidden = silent;
   art.draw(game,elapsed);
   text(byId('points'),String(game.score));
   text(byId('combo'),'×'+game.multiplier);
+  paintTimer();
   const heat = Math.ceil(game.heat);
   const meter = byId('suspicion');
   if (meter.value !== heat) {
@@ -489,12 +531,18 @@ function paint() {
   guide();
 }
 function frame(now) {
-  const dt = Math.min((now-lastFrame)/1000,.1);
+  let dt = (now-lastFrame)/1000;
   if (dt >= 1/(game.mode === 'playing' || game.target !== -1 || game.poke ? 60 : 24)-.001) {
     lastFrame = now;
     if (overlay.hidden && !leaderboard.open) {
+      if (game.mode === 'ready') dt = Math.min(dt,.1);
       elapsed += dt;
-      tick(dt);
+      // Keep charges and events in order even if the browser skipped frames.
+      while (dt > 0 && overlay.hidden) {
+        const step = Math.min(dt,.1);
+        tick(step);
+        dt -= step;
+      }
       paint();
     }
   }

@@ -24,6 +24,11 @@
       <button id="sound" aria-label="Äänet" aria-pressed="true"><svg viewBox="0 0 18 16" aria-hidden="true"><path d="M0 5h4L9 1v14l-5-4H0z"/><path class="on" d="M11 5h2v6h-2zm2-3h2v2h-2zm2 2h2v8h-2zm-2 8h2v2h-2z"/><path class="off" d="M11 5h2v2h-2zm4 0h2v2h-2zm-2 2h2v2h-2zm-2 2h2v2h-2zm4 0h2v2h-2z"/></svg></button>
       <button id="pause" aria-label="Tauko"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h4v12H3zm6 0h4v12H9z"/></svg></button>
     </div>
+    <div id="timer">
+      <span id="seconds" role="timer" aria-label="Aikaa jäljellä"></span>
+      <div class="track" aria-hidden="true"><div id="timeBar"></div></div>
+      <span id="bonus"></span>
+    </div>
     <section class="board" aria-label="Sauna">
       <canvas id="sauna" width="210" height="198" aria-label="Kolme saunojaa lauteilla. Klonkku piileskelee niiden alla."></canvas>
       <div id="combo" aria-label="Pistekerroin">×1</div>
