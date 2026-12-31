@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#160f20">
+  <title>Saunaklonkku Simulator</title>
+  <link rel="preload" href="fonts/jersey-10.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="art.js"></script>
+  <script defer src="scores.js"
+    data-project-url="https://hmkrglfizoeujwczmors.supabase.co"
+    data-publishable-key="sb_publishable_Lx-E_RY7qKphCQNJqvmNYA_VD5asjX0"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <canvas id="forest" aria-hidden="true"></canvas>
+  <main>
+    <h1><canvas id="logo" width="224" height="39">Saunaklonkku Simulator</canvas></h1>
+    <div class="hud">
+      <div class="stat">Pisteet<strong id="points">0</strong></div>
+      <div class="stat">Ennätys<strong id="best">0</strong></div>
+      <button id="scores" aria-label="Avaa tulostaulu" aria-haspopup="dialog"><svg viewBox="0 0 16 15" aria-hidden="true"><path fill="#ffb740" d="M3 0h10v1h3v5h-2v2h-3v2H9v2h3v2H4v-2h3v-2H5V8H2V6H0V1h3zm0 3H2v2h1v1h1zm10 0-1 3h1V5h1V3z" fill-rule="evenodd"/><path fill="#fff6a6" d="M4 1h2v5H4z"/></svg>Top 10</button>
+      <button id="sound" aria-label="Äänet" aria-pressed="true"><svg viewBox="0 0 18 16" aria-hidden="true"><path d="M0 5h4L9 1v14l-5-4H0z"/><path class="on" d="M11 5h2v6h-2zm2-3h2v2h-2zm2 2h2v8h-2zm-2 8h2v2h-2z"/><path class="off" d="M11 5h2v2h-2zm4 0h2v2h-2zm-2 2h2v2h-2zm-2 2h2v2h-2zm4 0h2v2h-2z"/></svg></button>
+      <button id="pause" aria-label="Tauko"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h4v12H3zm6 0h4v12H9z"/></svg></button>
+    </div>
+    <section class="board" aria-label="Sauna">
+      <canvas id="sauna" width="210" height="198" aria-label="Kolme saunojaa lauteilla. Klonkku piileskelee niiden alla."></canvas>
+      <div id="combo" aria-label="Pistekerroin">×1</div>
+      <div id="speech" hidden></div>
+      <div id="overlay" hidden>
+        <div class="dialog">
+          <h2 id="headline"></h2><p id="result"></p><p id="detail"></p>
+          <form id="entry" hidden>
+            <label for="nickname" id="placement"></label>
+            <div><input id="nickname" maxlength="12" autocomplete="off" placeholder="Klonkku"><button id="publish">Tallenna</button></div>
+            <span id="entryError" role="alert"></span>
+          </form>
+          <button id="resume" class="key">Jatka</button>
+        </div>
+      </div>
+    </section>
+    <div id="keys">
+      <button class="key" data-lane="0">Pena</button>
+      <button class="key" data-lane="1">Kake</button>
+      <button class="key" data-lane="2">Vesa</button>
+    </div>
+    <div class="heat">Epäilys <meter id="suspicion" aria-label="Epäilys" min="0" max="100" value="0"></meter><span id="percent">0 %</span></div>
+    <div class="guide" aria-live="polite"><div id="tip"></div><span id="hint"></span></div>
+    <dialog id="leaderboard" aria-labelledby="scoreTitle">
+      <h2 id="scoreTitle">Top 10</h2>
+      <div id="periods" hidden>
+        <button data-period="all">Kaikki ajat</button>
+        <button data-period="week">Viikko</button>
+        <button data-period="local">Laite</button>
+      </div>
+      <p id="scoreCaption" role="status">Tämän selaimen parhaat</p>
+      <ol id="results"></ol>
+      <p id="empty">Ei vielä tuloksia. Kerää ensimmäiset pisteet!</p>
+      <form method="dialog"><button class="key">Takaisin</button></form>
+    </dialog>
+  </main>
+</body>
+</html>

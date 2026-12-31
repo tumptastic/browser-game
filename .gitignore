@@ -1,0 +1,12 @@
+# Only track files intended for the public game repository.
+*
+!/.gitignore
+!/README.md
+!/index.html
+!/style.css
+!/art.js
+!/game.js
+!/scores.js
+!/fonts/
+!/fonts/jersey-10.woff2
+!/fonts/OFL.txt
